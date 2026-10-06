@@ -12,13 +12,15 @@ export function updatePresets(instance) {
 		type: 'simple',
 		name: 'Play/Pause',
 		style: {
-			text: '⏯', size: '40',
-			color: combineRgb(255, 255, 255), bgcolor: combineRgb(0, 0, 0),
+			text: '⏯',
+			size: '40',
+			color: combineRgb(255, 255, 255),
+			bgcolor: combineRgb(0, 0, 0),
 		},
 		steps: [{ down: [{ actionId: 'play_pause', options: {} }], up: [] }],
 		feedbacks: [
 			{ feedbackId: 'is_playing', options: {}, style: { text: '⏸', bgcolor: combineRgb(0, 128, 0) } },
-			{ feedbackId: 'is_paused',  options: {}, style: { text: '►', bgcolor: combineRgb(128, 128, 0) } },
+			{ feedbackId: 'is_paused', options: {}, style: { text: '►', bgcolor: combineRgb(128, 128, 0) } },
 		],
 	}
 
@@ -26,16 +28,23 @@ export function updatePresets(instance) {
 		type: 'simple',
 		name: 'Stop',
 		style: {
-			text: '⬛', size: '40',
-			color: combineRgb(255, 255, 255), bgcolor: combineRgb(0, 0, 0),
+			text: '⬛',
+			size: '40',
+			color: combineRgb(255, 255, 255),
+			bgcolor: combineRgb(0, 0, 0),
 		},
 		steps: [{ down: [{ actionId: 'stop', options: {} }], up: [] }],
 		feedbacks: [
 			{
-				feedbackId: 'is_stopped', options: {},
+				feedbackId: 'is_stopped',
+				options: {},
 				style: { text: '⬛', size: '40', color: combineRgb(255, 0, 0), bgcolor: combineRgb(0, 0, 0) },
 			},
-			{ type: 'internal', feedbackId: 'flash', options: { color: combineRgb(255, 0, 0), bgcolor: combineRgb(0, 0, 0) } },
+			{
+				type: 'internal',
+				feedbackId: 'flash',
+				options: { color: combineRgb(255, 0, 0), bgcolor: combineRgb(0, 0, 0) },
+			},
 		],
 	}
 
@@ -77,8 +86,16 @@ export function updatePresets(instance) {
 		style: { text: 'MUTE', size: '18', color: combineRgb(255, 0, 0), bgcolor: combineRgb(255, 255, 255) },
 		steps: [{ down: [{ actionId: 'mute_toggle', options: {} }], up: [] }],
 		feedbacks: [
-			{ feedbackId: 'is_muted', options: {}, style: { text: 'MUTE', color: combineRgb(0, 0, 0), bgcolor: combineRgb(255, 0, 0) } },
-			{ type: 'internal', feedbackId: 'flash', options: { color: combineRgb(0, 0, 0), bgcolor: combineRgb(255, 0, 0) } },
+			{
+				feedbackId: 'is_muted',
+				options: {},
+				style: { text: 'MUTE', color: combineRgb(0, 0, 0), bgcolor: combineRgb(255, 0, 0) },
+			},
+			{
+				type: 'internal',
+				feedbackId: 'flash',
+				options: { color: combineRgb(0, 0, 0), bgcolor: combineRgb(255, 0, 0) },
+			},
 		],
 	}
 
@@ -88,7 +105,11 @@ export function updatePresets(instance) {
 		style: { text: '⤭\nSHUFFLE', size: '14', color: combineRgb(255, 255, 255), bgcolor: combineRgb(0, 0, 0) },
 		steps: [{ down: [{ actionId: 'shuffle_toggle', options: {} }], up: [] }],
 		feedbacks: [
-			{ feedbackId: 'is_shuffled', options: {}, style: { text: '⤭\nSHUFFLE', color: combineRgb(255, 140, 0), bgcolor: combineRgb(40, 40, 40) } },
+			{
+				feedbackId: 'is_shuffled',
+				options: {},
+				style: { text: '⤭\nSHUFFLE', color: combineRgb(255, 140, 0), bgcolor: combineRgb(40, 40, 40) },
+			},
 		],
 	}
 
@@ -98,7 +119,11 @@ export function updatePresets(instance) {
 		style: { text: '⭮\nREPEAT', size: '14', color: combineRgb(255, 255, 255), bgcolor: combineRgb(0, 0, 0) },
 		steps: [{ down: [{ actionId: 'repeat_toggle', options: {} }], up: [] }],
 		feedbacks: [
-			{ feedbackId: 'is_repeat', options: {}, style: { text: '⭮\nREPEAT', color: combineRgb(255, 140, 0), bgcolor: combineRgb(40, 40, 40) } },
+			{
+				feedbackId: 'is_repeat',
+				options: {},
+				style: { text: '⭮\nREPEAT', color: combineRgb(255, 140, 0), bgcolor: combineRgb(40, 40, 40) },
+			},
 		],
 	}
 
@@ -108,20 +133,34 @@ export function updatePresets(instance) {
 		style: { text: 'AUTO NEXT\n⛔', size: '14', color: combineRgb(255, 0, 0), bgcolor: combineRgb(0, 0, 0) },
 		steps: [{ down: [{ actionId: 'auto_jump_toggle', options: {} }], up: [] }],
 		feedbacks: [
-			{ feedbackId: 'is_auto_jump', options: {}, style: { text: 'AUTO\nNEXT', color: combineRgb(0, 255, 0), bgcolor: combineRgb(0, 0, 0) } },
-			{ type: 'internal', feedbackId: 'flash', options: { color: combineRgb(255, 0, 0), bgcolor: combineRgb(0, 0, 0) } },
+			{
+				feedbackId: 'is_auto_jump',
+				options: {},
+				style: { text: 'AUTO\nNEXT', color: combineRgb(0, 255, 0), bgcolor: combineRgb(0, 0, 0) },
+			},
+			{
+				type: 'internal',
+				feedbackId: 'flash',
+				options: { color: combineRgb(255, 0, 0), bgcolor: combineRgb(0, 0, 0) },
+			},
 		],
 	}
 
 	presets['volume_display'] = {
 		type: 'simple',
 		name: 'Volume Display',
-		style: { text: '$(aimp:volume_pct)%', size: '24', color: combineRgb(255, 255, 255), bgcolor: combineRgb(40, 40, 40) },
+		style: {
+			text: '$(aimp-remote:volume_pct)%',
+			size: '24',
+			color: combineRgb(255, 255, 255),
+			bgcolor: combineRgb(40, 40, 40),
+		},
 		steps: [],
 		feedbacks: [
 			{
-				type: 'internal', feedbackId: 'compare',
-				options: { variable: 'aimp:volume_pct', operation: 'eq', value: 0 },
+				type: 'internal',
+				feedbackId: 'compare',
+				options: { variable: 'aimp-remote:volume_pct', operation: 'eq', value: 0 },
 				style: { color: combineRgb(255, 0, 0), bgcolor: combineRgb(20, 0, 0) },
 			},
 		],
@@ -131,21 +170,23 @@ export function updatePresets(instance) {
 		type: 'simple',
 		name: 'Track Info',
 		style: {
-			text: 'Play NOW:\n$(aimp:playing_track_artist)\n$(aimp:playing_track_title)',
-			size: '10', color: combineRgb(255, 255, 255), bgcolor: combineRgb(20, 20, 20),
+			text: 'Play NOW:\n$(aimp-remote:playing_track_artist)\n$(aimp-remote:playing_track_title)',
+			size: '10',
+			color: combineRgb(255, 255, 255),
+			bgcolor: combineRgb(20, 20, 20),
 		},
 		steps: [],
-		feedbacks: [
-			{ feedbackId: 'is_stopped', options: {}, style: { color: combineRgb(255, 0, 0) } },
-		],
+		feedbacks: [{ feedbackId: 'is_stopped', options: {}, style: { color: combineRgb(255, 0, 0) } }],
 	}
 
 	presets['next_track_info'] = {
 		type: 'simple',
 		name: 'Next Track Info',
 		style: {
-			text: 'Play NEXT:\n$(aimp:next_track_artist)\n$(aimp:next_track_title)',
-			size: '10', color: combineRgb(255, 255, 255), bgcolor: combineRgb(20, 20, 20),
+			text: 'Play NEXT:\n$(aimp-remote:next_track_artist)\n$(aimp-remote:next_track_title)',
+			size: '10',
+			color: combineRgb(255, 255, 255),
+			bgcolor: combineRgb(20, 20, 20),
 		},
 		steps: [],
 		feedbacks: [],
@@ -155,8 +196,10 @@ export function updatePresets(instance) {
 		type: 'simple',
 		name: 'Progress Display',
 		style: {
-			text: '$(aimp:position_fmt) | $(aimp:remaining_fmt)\n$(aimp:duration_fmt)',
-			size: '12', color: combineRgb(200, 200, 200), bgcolor: combineRgb(20, 20, 20),
+			text: '$(aimp-remote:position_fmt) | $(aimp-remote:remaining_fmt)\n$(aimp-remote:duration_fmt)',
+			size: '12',
+			color: combineRgb(200, 200, 200),
+			bgcolor: combineRgb(20, 20, 20),
 		},
 		steps: [],
 		feedbacks: [],
@@ -206,8 +249,10 @@ export function updatePresets(instance) {
 		type: 'simple',
 		name: 'Focus Track Info',
 		style: {
-			text: 'Focus TR:\n$(aimp:focus_track_artist)\n$(aimp:focus_track_title)',
-			size: '12', color: combineRgb(255, 255, 255), bgcolor: combineRgb(0, 70, 0),
+			text: 'Focus TR:\n$(aimp-remote:focus_track_artist)\n$(aimp-remote:focus_track_title)',
+			size: '12',
+			color: combineRgb(255, 255, 255),
+			bgcolor: combineRgb(0, 70, 0),
 		},
 		steps: [],
 		feedbacks: [],
@@ -217,8 +262,10 @@ export function updatePresets(instance) {
 		type: 'simple',
 		name: 'Focus Playlist Info',
 		style: {
-			text: 'Focus PL:\n$(aimp:focus_playlist_name)',
-			size: '12', color: combineRgb(255, 255, 255), bgcolor: combineRgb(102, 51, 0),
+			text: 'Focus PL:\n$(aimp-remote:focus_playlist_name)',
+			size: '12',
+			color: combineRgb(255, 255, 255),
+			bgcolor: combineRgb(102, 51, 0),
 		},
 		steps: [],
 		feedbacks: [],
@@ -233,14 +280,18 @@ export function updatePresets(instance) {
 			style: { text: pl.label, size: 'auto', color: combineRgb(255, 255, 255), bgcolor: combineRgb(100, 50, 150) },
 			steps: [{ down: [{ actionId: 'playlist_play', options: { playlistId: pl.id } }], up: [] }],
 			feedbacks: [
-				{ feedbackId: 'playing_playlist_is', options: { playlistId: pl.id }, style: { bgcolor: combineRgb(0, 150, 0) } },
+				{
+					feedbackId: 'playing_playlist_is',
+					options: { playlistId: pl.id },
+					style: { bgcolor: combineRgb(0, 150, 0) },
+				},
 			],
 		}
 	}
 
 	// Track Browse
 	const firstPl = playlists[0]
-	const firstPlTracks = firstPl ? (instance.tracksCache[String(firstPl.id)] || []) : []
+	const firstPlTracks = firstPl ? instance.tracksCache[String(firstPl.id)] || [] : []
 	const firstTrackId = firstPlTracks.length > 0 ? firstPlTracks[0].id : ''
 	presets['track_browse'] = {
 		type: 'simple',
@@ -248,10 +299,12 @@ export function updatePresets(instance) {
 		style: { text: 'TRACK', size: '18', color: combineRgb(255, 255, 255), bgcolor: combineRgb(80, 40, 80) },
 		steps: [
 			{
-				down: [{
-					actionId: 'track_action_browse',
-					options: { playlistId: firstPl?.id ?? '', trackId: firstTrackId, action: 'play' },
-				}],
+				down: [
+					{
+						actionId: 'track_action_browse',
+						options: { playlistId: firstPl?.id ?? '', trackId: firstTrackId, action: 'play' },
+					},
+				],
 				up: [],
 			},
 		],
@@ -259,13 +312,29 @@ export function updatePresets(instance) {
 	}
 
 	const structure = [
-		{ id: 'playback',       name: 'Playback',                  definitions: ['play_pause', 'stop', 'prev_track', 'next_track'] },
-		{ id: 'volume',         name: 'Volume',                    definitions: ['volume_up', 'volume_down', 'mute_toggle', 'volume_display'] },
-		{ id: 'shuffle_repeat', name: 'Shuffle / Repeat / Auto Jump', definitions: ['shuffle_toggle', 'repeat_toggle', 'auto_jump_toggle'] },
-		{ id: 'info',           name: 'Info',                      definitions: ['track_info', 'next_track_info', 'progress_display'] },
-		{ id: 'focus',          name: 'Focus',                     definitions: ['focus_playlist_next', 'focus_playlist_prev', 'focus_track_next', 'focus_track_prev', 'focus_play', 'focus_playlist_info', 'focus_track_info'] },
-		{ id: 'tracks',         name: 'Play this track',           definitions: ['track_browse'] },
-		{ id: 'playlists',      name: 'Playlists',                 definitions: playlists.slice(0, 4).map((_, i) => `playlist_${i}`) },
+		{ id: 'playback', name: 'Playback', definitions: ['play_pause', 'stop', 'prev_track', 'next_track'] },
+		{ id: 'volume', name: 'Volume', definitions: ['volume_up', 'volume_down', 'mute_toggle', 'volume_display'] },
+		{
+			id: 'shuffle_repeat',
+			name: 'Shuffle / Repeat / Auto Jump',
+			definitions: ['shuffle_toggle', 'repeat_toggle', 'auto_jump_toggle'],
+		},
+		{ id: 'info', name: 'Info', definitions: ['track_info', 'next_track_info', 'progress_display'] },
+		{
+			id: 'focus',
+			name: 'Focus',
+			definitions: [
+				'focus_playlist_next',
+				'focus_playlist_prev',
+				'focus_track_next',
+				'focus_track_prev',
+				'focus_play',
+				'focus_playlist_info',
+				'focus_track_info',
+			],
+		},
+		{ id: 'tracks', name: 'Play this track', definitions: ['track_browse'] },
+		{ id: 'playlists', name: 'Playlists', definitions: playlists.slice(0, 4).map((_, i) => `playlist_${i}`) },
 	]
 
 	instance.setPresetDefinitions(structure, presets)

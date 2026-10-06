@@ -10,7 +10,10 @@ export function getConfigFields() {
 			label: 'Information',
 			width: 12,
 			value:
-				'Specify the AIMP host and WebSocket port (default 19122). The port can be changed in the AIMP WebSocket plugin settings.',
+				'This module talks to the AIMP HTTP Remote Control plugin over WebSocket. In AIMP open ' +
+				'Settings → Plugins → AIMP HTTP Remote Control and set Server mode to "WebSocket" (HTTP mode ' +
+				'is not supported by this module). The host and port below must match the plugin settings ' +
+				'(default port: 19122). Player state is pushed by AIMP, so no polling interval is needed.',
 		},
 		{
 			type: 'textinput',
@@ -22,19 +25,10 @@ export function getConfigFields() {
 		{
 			type: 'number',
 			id: 'port',
-			label: 'Port',
+			label: 'WebSocket Port',
 			default: 19122,
 			min: 1,
 			max: 65535,
-			width: 3,
-		},
-		{
-			type: 'number',
-			id: 'reconnectDelay',
-			label: 'Reconnect delay (ms)',
-			default: 3000,
-			min: 500,
-			max: 30000,
 			width: 3,
 		},
 	]

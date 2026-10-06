@@ -1,27 +1,27 @@
 {
-  "id": "aimp-audioplayer",
-  "name": "AIMP Remote Control",
-  "shortname": "aimp-remote",
-  "description": "Control AIMP via WebSocket Plugin",
-  "version": "1.2.4",
-  "type": "connection",
-  "license": "MIT",
-  "repository": "git+https://github.com/bitfocus/companion-module-aimp-audioplayer",
-  "bugs": "https://github.com/bitfocus/companion-module-aimp-audioplayer/issues",
-  "maintainers": [
-    {
-      "name": "mikle103, fursyt12",
-      "email": "info@slv-tech.ru"
-    }
-  ],
-  "legacyIds": [],
-  "runtime": {
-    "type": "node22",
-    "api": "nodejs-ipc",
-    "apiVersion": "0.0.0",
-    "entrypoint": "../main.js"
-  },
-  "manufacturer": "SLV Tech",
-  "products": ["AIMP"],
-  "keywords": ["aimp", "audio", "player", "music"]
+	"id": "aimp-audioplayer",
+	"name": "aimp-audioplayer",
+	"shortname": "aimp-remote",
+	"description": "Control the AIMP audio player over WebSocket via the AIMP HTTP Remote Control plugin",
+	"version": "2.0.0",
+	"type": "connection",
+	"license": "MIT",
+	"repository": "git+https://github.com/bitfocus/companion-module-aimp-audioplayer",
+	"bugs": "https://github.com/bitfocus/companion-module-aimp-audioplayer/issues",
+	"maintainers": [
+		{
+			"name": "mikle103, fursyt12",
+			"email": "info@slv-tech.ru"
+		}
+	],
+	"legacyIds": ["aimp-remote"],
+	"runtime": {
+		"type": "node22",
+		"api": "nodejs-ipc",
+		"apiVersion": "0.0.0",
+		"entrypoint": "../src/main.js"
+	},
+	"manufacturer": "SLV Tech",
+	"products": ["AIMP"],
+	"keywords": ["audio", "player", "music"]
 }

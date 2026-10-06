@@ -1,4 +1,4 @@
-# AIMP Remote Control
+# aimp-audioplayer
 
 [English](#english) | [Русский](#русский)
 
@@ -6,7 +6,7 @@
 
 ## English
 
-This module allows you to control the **AIMP music player** remotely via WebSocket from Bitfocus Companion.
+This module allows you to control the **AIMP music player** remotely over **WebSocket** from Bitfocus Companion.
 
 ### Description
 
@@ -20,17 +20,22 @@ Working with this module allows you to partially replicate QLab-style cueing fun
 
 ### Setup
 
-To use the module, you need to install the **AIMP WebSocket** plugin in your AIMP player.
+To use the module, you need to install the **AIMP HTTP Remote Control** plugin in your AIMP player and switch it to WebSocket mode. The plugin works with player version **5.40.2716 and later**.
+
+In AIMP open **Settings → Plugins → AIMP HTTP Remote Control** and set **Server mode** to `WebSocket`. The HTTP REST mode is not supported by this module — the two modes are mutually exclusive, so the plugin can serve either HTTP or WebSocket on the chosen port, not both.
+
+Download the plugin from the [AIMP add-ons catalog](https://www.aimp.ru/) or directly from the [GitHub repository](https://github.com/slv-tech/AIMP-HTTP-Remote-Control).
 
 ### Configuration
 
-| Setting | Default | Description |
-|---------|---------|-------------|
-| Host | `127.0.0.1` | IP address of the machine running AIMP |
-| Port | `19122` | WebSocket port (must match plugin settings) |
-| Reconnect delay | `3000 ms` | How long to wait before reconnecting after a disconnect |
+| Setting        | Default     | Description                                             |
+| -------------- | ----------- | ------------------------------------------------------- |
+| Host           | `127.0.0.1` | IP address of the machine running AIMP                  |
+| WebSocket port | `19122`     | Port the plugin listens on (must match plugin settings) |
 
-> The port and network interface can also be changed inside AIMP plugin settings.
+> The port and network interface can also be changed inside AIMP: **Settings → Plugins → AIMP HTTP Remote Control**
+
+Player state is **pushed** by AIMP over the WebSocket connection (track changes, play/pause, volume, position), so there is no polling interval to configure.
 
 ### Actions
 
@@ -40,7 +45,7 @@ To use the module, you need to install the **AIMP WebSocket** plugin in your AIM
 - **Mute Toggle** — toggle mute on/off
 - **Shuffle / Repeat / Auto Jump Toggle** — toggle playback modes
 - **Seek** — jump to a position in seconds or by percentage
-- **Playlist: Play / Resume / Select** — start a playlist from the beginning, resume, or bring it into focus
+- **Playlist: Play / Select** — start a playlist or bring it into focus
 - **Playlist: Next/Prev Track** — navigate tracks within a specific playlist
 - **Track: Play or Focus (browse list)** — pick a track from a dropdown and play or focus it
 - **Focus navigation** — move focus between playlists and tracks in the AIMP UI
@@ -56,30 +61,32 @@ To use the module, you need to install the **AIMP WebSocket** plugin in your AIM
 
 ### Variables
 
-| Variable | Description |
-|----------|-------------|
-| `$(aimp:player_state)` | `playing`, `paused`, or `stopped` |
-| `$(aimp:volume_pct)` | Volume 0–100 |
-| `$(aimp:muted)` | `true` / `false` |
-| `$(aimp:shuffle)` | `true` / `false` |
-| `$(aimp:repeat)` | `true` / `false` |
-| `$(aimp:auto_jump)` | `true` / `false` |
-| `$(aimp:position_fmt)` | Current position as `mm:ss` |
-| `$(aimp:duration_fmt)` | Track duration as `mm:ss` |
-| `$(aimp:remaining_fmt)` | Remaining time as `mm:ss` |
-| `$(aimp:progress_pct)` | Playback progress 0–100% |
-| `$(aimp:playing_track_title)` | Title of the currently playing track |
-| `$(aimp:playing_track_artist)` | Artist of the currently playing track |
-| `$(aimp:playing_playlist_name)` | Name of the currently playing playlist |
-| `$(aimp:next_track_title)` | Title of the next track |
-| `$(aimp:focus_track_title)` | Title of the focused track |
-| `$(aimp:focus_playlist_name)` | Name of the focused playlist |
+| Variable                               | Description                            |
+| -------------------------------------- | -------------------------------------- |
+| `$(aimp-remote:player_state)`          | `playing`, `paused`, or `stopped`      |
+| `$(aimp-remote:volume_pct)`            | Volume 0–100                           |
+| `$(aimp-remote:muted)`                 | `true` / `false`                       |
+| `$(aimp-remote:shuffle)`               | `true` / `false`                       |
+| `$(aimp-remote:repeat)`                | `true` / `false`                       |
+| `$(aimp-remote:auto_jump)`             | `true` / `false`                       |
+| `$(aimp-remote:position_fmt)`          | Current position as `mm:ss`            |
+| `$(aimp-remote:duration_fmt)`          | Track duration as `mm:ss`              |
+| `$(aimp-remote:remaining_fmt)`         | Remaining time as `mm:ss`              |
+| `$(aimp-remote:progress_pct)`          | Playback progress 0–100%               |
+| `$(aimp-remote:playing_track_title)`   | Title of the currently playing track   |
+| `$(aimp-remote:playing_track_artist)`  | Artist of the currently playing track  |
+| `$(aimp-remote:playing_playlist_name)` | Name of the currently playing playlist |
+| `$(aimp-remote:next_track_title)`      | Title of the next track                |
+| `$(aimp-remote:focus_track_title)`     | Title of the focused track             |
+| `$(aimp-remote:focus_playlist_name)`   | Name of the focused playlist           |
+
+> `aimp-remote` is the module shortname. If you rename the connection in Companion, use your connection label instead.
 
 ---
 
 ## Русский
 
-Модуль для удалённого управления плеером **AIMP** через WebSocket из Bitfocus Companion.
+Модуль для удалённого управления плеером **AIMP** по **WebSocket** из Bitfocus Companion.
 
 ### Описание
 
@@ -93,17 +100,22 @@ To use the module, you need to install the **AIMP WebSocket** plugin in your AIM
 
 ### Настройка
 
-Для работы модуля необходимо установить плагин **AIMP WebSocket** в сам плеер.
+Для работы модуля необходимо установить плагин **AIMP HTTP Remote Control** в сам плеер и переключить его в режим WebSocket. Плагин работает с версией плеера **5.40.2716 и выше**.
+
+В AIMP откройте **Настройки → Плагины → AIMP HTTP Remote Control** и переключите **Server mode** на `WebSocket`. Режим HTTP REST этим модулем не поддерживается — режимы взаимоисключающие: на выбранном порту плагин поднимает либо HTTP, либо WebSocket.
+
+Скачать плагин можно из [каталога дополнений AIMP](https://www.aimp.ru/) или напрямую из [репозитория на GitHub](https://github.com/slv-tech/AIMP-HTTP-Remote-Control).
 
 ### Конфигурация
 
-| Параметр | По умолчанию | Описание |
-|----------|-------------|----------|
-| Host | `127.0.0.1` | IP-адрес устройства, на котором запущен AIMP |
-| Port | `19122` | WebSocket-порт (должен совпадать с настройками плагина) |
-| Reconnect delay | `3000 мс` | Задержка перед переподключением после разрыва соединения |
+| Параметр       | По умолчанию | Описание                                                      |
+| -------------- | ------------ | ------------------------------------------------------------- |
+| Host           | `127.0.0.1`  | IP-адрес устройства, на котором запущен AIMP                  |
+| WebSocket-порт | `19122`      | Порт, который слушает плагин (должен совпадать с настройками) |
 
-> Порт и сетевой интерфейс можно изменить в настройках плагина AIMP.
+> Порт и сетевой интерфейс можно изменить в самом AIMP: **Настройки → Плагины → AIMP HTTP Remote Control**
+
+Состояние плеера **приходит push-событиями** от AIMP по WebSocket-соединению (смена трека, play/pause, громкость, позиция), поэтому интервал опроса настраивать не нужно.
 
 ### Действия (Actions)
 
@@ -113,7 +125,7 @@ To use the module, you need to install the **AIMP WebSocket** plugin in your AIM
 - **Mute Toggle** — переключение отключения звука
 - **Shuffle / Repeat / Auto Jump Toggle** — переключение режимов воспроизведения
 - **Seek** — перемотка на позицию в секундах или процентах
-- **Playlist: Play / Resume / Select** — запуск плейлиста с начала, продолжение или перевод в фокус
+- **Playlist: Play / Select** — запуск плейлиста или перевод в фокус
 - **Playlist: Next/Prev Track** — навигация по трекам внутри конкретного плейлиста
 - **Track: Play or Focus (browse list)** — выбор трека из списка и его воспроизведение или фокусировка
 - **Focus navigation** — перемещение фокуса между плейлистами и треками в интерфейсе AIMP
@@ -129,21 +141,23 @@ To use the module, you need to install the **AIMP WebSocket** plugin in your AIM
 
 ### Переменные (Variables)
 
-| Переменная | Описание |
-|------------|----------|
-| `$(aimp:player_state)` | `playing`, `paused` или `stopped` |
-| `$(aimp:volume_pct)` | Громкость 0–100 |
-| `$(aimp:muted)` | `true` / `false` |
-| `$(aimp:shuffle)` | `true` / `false` |
-| `$(aimp:repeat)` | `true` / `false` |
-| `$(aimp:auto_jump)` | `true` / `false` |
-| `$(aimp:position_fmt)` | Текущая позиция в формате `мм:сс` |
-| `$(aimp:duration_fmt)` | Длительность трека в формате `мм:сс` |
-| `$(aimp:remaining_fmt)` | Оставшееся время в формате `мм:сс` |
-| `$(aimp:progress_pct)` | Прогресс воспроизведения 0–100% |
-| `$(aimp:playing_track_title)` | Название текущего трека |
-| `$(aimp:playing_track_artist)` | Исполнитель текущего трека |
-| `$(aimp:playing_playlist_name)` | Название текущего плейлиста |
-| `$(aimp:next_track_title)` | Название следующего трека |
-| `$(aimp:focus_track_title)` | Название трека в фокусе |
-| `$(aimp:focus_playlist_name)` | Название плейлиста в фокусе |
+| Переменная                             | Описание                             |
+| -------------------------------------- | ------------------------------------ |
+| `$(aimp-remote:player_state)`          | `playing`, `paused` или `stopped`    |
+| `$(aimp-remote:volume_pct)`            | Громкость 0–100                      |
+| `$(aimp-remote:muted)`                 | `true` / `false`                     |
+| `$(aimp-remote:shuffle)`               | `true` / `false`                     |
+| `$(aimp-remote:repeat)`                | `true` / `false`                     |
+| `$(aimp-remote:auto_jump)`             | `true` / `false`                     |
+| `$(aimp-remote:position_fmt)`          | Текущая позиция в формате `мм:сс`    |
+| `$(aimp-remote:duration_fmt)`          | Длительность трека в формате `мм:сс` |
+| `$(aimp-remote:remaining_fmt)`         | Оставшееся время в формате `мм:сс`   |
+| `$(aimp-remote:progress_pct)`          | Прогресс воспроизведения 0–100%      |
+| `$(aimp-remote:playing_track_title)`   | Название текущего трека              |
+| `$(aimp-remote:playing_track_artist)`  | Исполнитель текущего трека           |
+| `$(aimp-remote:playing_playlist_name)` | Название текущего плейлиста          |
+| `$(aimp-remote:next_track_title)`      | Название следующего трека            |
+| `$(aimp-remote:focus_track_title)`     | Название трека в фокусе              |
+| `$(aimp-remote:focus_playlist_name)`   | Название плейлиста в фокусе          |
+
+> `aimp-remote` — короткое имя (shortname) модуля. Если вы переименовали подключение в Companion, используйте его метку.

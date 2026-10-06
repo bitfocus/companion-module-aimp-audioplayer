@@ -6,7 +6,9 @@
 
 ## English
 
-A Bitfocus Companion module for remote control of the AIMP music player. The module requires the **AIMP HTTP Remote Control** plugin to be installed in the player — available from the AIMP add-ons catalog on the player's website or from the [repository](https://github.com/slv-tech/AIMP-HTTP-Remote-Control).
+A Bitfocus Companion module for remote control of the AIMP music player over **WebSocket**. The module requires the **AIMP HTTP Remote Control** plugin to be installed in the player — available from the AIMP add-ons catalog on the player's website or from the [repository](https://github.com/slv-tech/AIMP-HTTP-Remote-Control).
+
+The plugin must be running in **WebSocket** mode: in AIMP open **Settings → Plugins → AIMP HTTP Remote Control** and set **Server mode** to `WebSocket`. HTTP mode is not supported by this module.
 
 ### Build
 
@@ -17,13 +19,23 @@ yarn build
 
 ### Setup
 
-Install `aimp-remote-1.0.0` in Companion via the modules menu. Enter the IP address of the device running the player and the port (default port: 19122). The update interval can be adjusted if needed — 80 ms is optimal. The port and network interface can also be changed in the plugin settings within the player itself.
+Install the module in Companion via the modules menu. Enter the host and the WebSocket port (default: `19122`). The port and network interface can also be changed in the plugin settings within the player itself.
+
+Player state arrives as push events from AIMP, so there is no polling interval to configure.
+
+### Tests
+
+```
+yarn test
+```
 
 ---
 
 ## Русский
 
-Модуль Bitfocus Companion для удалённого управления плеером AIMP. Для работы модуля необходимо установить плагин **AIMP HTTP Remote Control** в сам плеер — доступен из каталога дополнений на сайте плеера или из [репозитория](https://github.com/slv-tech/AIMP-HTTP-Remote-Control).
+Модуль Bitfocus Companion для удалённого управления плеером AIMP по **WebSocket**. Для работы модуля необходимо установить плагин **AIMP HTTP Remote Control** в сам плеер — доступен из каталога дополнений на сайте плеера или из [репозитория](https://github.com/slv-tech/AIMP-HTTP-Remote-Control).
+
+Плагин должен работать в режиме **WebSocket**: в AIMP откройте **Настройки → Плагины → AIMP HTTP Remote Control** и переключите **Server mode** на `WebSocket`. Режим HTTP этим модулем не поддерживается.
 
 ### Сборка
 
@@ -34,4 +46,12 @@ yarn build
 
 ### Запуск
 
-Установить `aimp-remote-1.0.0` в Companion через меню modules. Указать IP-адрес устройства, на котором запущен плеер, и порт (стандартный порт: 19122). При необходимости можно изменить время обновления — оптимально 80 мс. Порт и интерфейс также можно изменить в настройках плагина в самом плеере.
+Установите модуль в Companion через меню modules. Укажите хост и WebSocket-порт (по умолчанию `19122`). Порт и сетевой интерфейс также можно изменить в настройках плагина в самом плеере.
+
+Состояние плеера приходит push-событиями от AIMP, поэтому настраивать интервал опроса не нужно.
+
+### Тесты
+
+```
+yarn test
+```

@@ -1,5 +1,4 @@
 import { InstanceBase, InstanceStatus } from '@companion-module/base'
-import WebSocket from 'ws'
 
 import { buildInitialState } from './state.js'
 import { getConfigFields } from './config.js'
@@ -7,6 +6,22 @@ import { registerVariables, updateVariables } from './variables.js'
 import { registerFeedbacks, allFeedbackIds } from './feedbacks.js'
 import { buildActions } from './actions.js'
 import { updatePresets } from './presets.js'
+import { AimpWsClient } from './ws-client.js'
+
+/** Сколько треков максимум тянем из плейлиста для dropdown-ов */
+const TRACKS_LIMIT = 1000
+/**
+ * Как часто обновляем список плейлистов и количество треков в них.
+ * WS-протокол не присылает событий об изменении состава плейлистов,
+ * поэтому инвентарь приходится обновлять по таймеру (это НЕ polling
+ * состояния плеера — оно приходит push-событиями).
+ */
+const INVENTORY_REFRESH_MS = 30000
+
+/** Числовое поле из push-события, иначе fallback (сервер может прислать строку). */
+function asNumber(value, fallback) {
+	return typeof value === 'number' && Number.isFinite(value) ? value : fallback
+}
 
 export default class AimpRemote extends InstanceBase {
 	constructor(internal) {
@@ -15,22 +30,23 @@ export default class AimpRemote extends InstanceBase {
 
 		// Choices для dropdown-ов: id = aimp_id (GUID), label = имя
 		this.playlistChoices = []
-		// Маппинг aimp_id → { index (numeric id), name, aimpId }
+		// Маппинг aimp_id → { index, name, aimpId } для конвертации при командах
 		this.playlistsMap = {}
-		// Кэш треков: ключ = aimp_id плейлиста, id трека = file_path
-		this.tracksCache = {} // { [aimpId]: [{id: file_path, label}] }
-		// Маппинг file_path → числовой id трека для WS-команд
-		this.tracksMap = {} // { [aimpId]: {[file_path]: numeric_id} }
+		// Кэш треков: ключ = aimp_id плейлиста, значение = [{ id: file_path, label }]
+		this.tracksCache = {}
+		// Сколько треков реально в плейлисте (из ответа сервера), для детекта изменений
+		this.tracksTotal = {}
+		// Ключи плейлистов, треки которых не удалось загрузить (кэш при этом пуст — retry разрешён)
+		this.tracksError = {}
+		// Маппинг file_path → порядковый index трека для команд
+		this.tracksMap = {}
+		// In-flight загрузки треков: ключ = aimp_id → Promise
+		this._tracksInflight = new Map()
+		this._browseActivePlaylist = null
 
 		this._ws = null
-		this._reconnectTimer = null
-		this._destroying = false
-		this._intentionalClose = false
-		this._connectionOk = false
-		this._everConnected = false
-		this._browseActivePlaylist = null
-		this._lastPlaylistCount = undefined
-		this._lastAimpIds = ''
+		this._inventoryTimer = null
+		this._destroyed = false
 	}
 
 	// ── Config ───────────────────────────────────
@@ -41,6 +57,7 @@ export default class AimpRemote extends InstanceBase {
 
 	async init(config) {
 		this.config = config
+		this._destroyed = false
 		this.updateStatus(InstanceStatus.Connecting)
 		registerVariables(this)
 		registerFeedbacks(this)
@@ -51,303 +68,199 @@ export default class AimpRemote extends InstanceBase {
 
 	async configUpdated(config) {
 		this.config = config
-		this._disconnect()
-		this.tracksCache = {}
-		this.tracksMap = {}
-		this.playlistChoices = []
-		this.playlistsMap = {}
-		this._everConnected = false
-		this._lastPlaylistCount = undefined
-		this._lastAimpIds = ''
+		this._destroyed = false
+		this._teardown()
+		this._resetCaches()
+		this.updateStatus(InstanceStatus.Connecting)
 		this._connect()
 	}
 
 	async destroy() {
-		this._destroying = true
-		this._disconnect()
+		this._destroyed = true
+		this._teardown()
 	}
 
-	// ── WebSocket connection ──────────────────────
-
-	get _wsUrl() {
-		return `ws://${this.config?.host ?? '127.0.0.1'}:${this.config?.port ?? 19122}/`
-	}
+	// ── Connection lifecycle ─────────────────────
 
 	_connect() {
-		if (this._destroying) return
-		this._clearReconnectTimer()
-
-		const url = this._wsUrl
-		this.log('info', `Connecting to ${url}`)
-		if (!this._everConnected) {
-			this.updateStatus(InstanceStatus.Connecting)
-		}
-
-		let ws
-		try {
-			ws = new WebSocket(url)
-		} catch (err) {
-			this.log('error', `WebSocket create error: ${err.message}`)
-			this._scheduleReconnect()
-			return
-		}
-
-		this._ws = ws
-
-		ws.on('open', () => {
-			this.log('info', 'WebSocket connected')
-			// сервер сам пришлёт event=connected со снапшотом
+		const client = new AimpWsClient({
+			host: this.config?.host,
+			port: this.config?.port,
+			log: (level, message) => this.log(level, message),
 		})
+		this._ws = client
 
-		ws.on('message', (data) => {
-			this._onMessage(data.toString())
-		})
-
-		ws.on('close', (code) => {
-			if (this._intentionalClose) {
-				this._intentionalClose = false
-				return
-			}
-			this.log('info', `WebSocket closed (code=${code})`)
-			this._ws = null
-			if (this._connectionOk) {
-				this._connectionOk = false
-				this.state.playerState = 'unknown'
-				updateVariables(this)
-			}
-			this.updateStatus(InstanceStatus.ConnectionFailure)
-			this._scheduleReconnect()
-		})
-
-		ws.on('error', (err) => {
-			// error всегда предшествует close — только логируем
-			this.log('warn', `WebSocket error: ${err.message}`)
-		})
-	}
-
-	_disconnect() {
-		this._clearReconnectTimer()
-		if (this._ws) {
-			this._intentionalClose = true
-			const ws = this._ws
-			this._ws = null
-			try {
-				ws.close()
-			} catch (_) {
-				this._intentionalClose = false
-			}
-		}
-		this._connectionOk = false
-	}
-
-	_scheduleReconnect() {
-		if (this._destroying) return
-		const delay = this.config?.reconnectDelay ?? 3000
-		this.log('info', `Reconnecting in ${delay} ms…`)
-		this._reconnectTimer = setTimeout(() => {
-			this._reconnectTimer = null
-			this._connect()
-		}, delay)
-	}
-
-	_clearReconnectTimer() {
-		if (this._reconnectTimer) {
-			clearTimeout(this._reconnectTimer)
-			this._reconnectTimer = null
-		}
-	}
-
-	// ── Send ─────────────────────────────────────
-
-	_send(action, extra = {}) {
-		if (!this._ws || this._ws.readyState !== WebSocket.OPEN) {
-			this.log('warn', `_send: WS not open, dropping action="${action}"`)
-			return false
-		}
-		const msg = JSON.stringify({ action, ...extra })
-		this.log('debug', `→ WS ${msg}`)
-		this._ws.send(msg)
-		return true
-	}
-
-	// ── Message handler ───────────────────────────
-
-	_onMessage(raw) {
-		let msg
-		try {
-			msg = JSON.parse(raw)
-		} catch {
-			this.log('warn', `WS bad JSON: ${raw}`)
-			return
-		}
-
-		this.log('debug', `← WS event=${msg.event ?? ''} action=${msg.action ?? ''}`)
-
-		if (msg.event) {
-			this._applySnapshot(msg)
-			return
-		}
-		if (msg.action) {
-			this._onCommandResponse(msg)
-		}
-	}
-
-	// Список событий которые меняют только позицию — фидбэки не нужны
-	static POSITION_ONLY_EVENTS = new Set(['position'])
-
-	_applySnapshot(msg) {
-		const wasDisconnected = !this._connectionOk
-		if (wasDisconnected) {
-			this._connectionOk = true
-			this._everConnected = true
+		client.on('open', () => {
+			if (this._destroyed) return
 			this.updateStatus(InstanceStatus.Ok)
-			this.log('info', 'Connection established, snapshot received')
+			this._onConnected().catch((err) => {
+				this.log('error', `Failed to initialise after connect: ${err.message}`)
+			})
+		})
+
+		client.on('close', () => {
+			if (this._destroyed) return
+			// ConnectionFailure (а не Disconnected) — чтобы оператор видел причину
+			this.updateStatus(InstanceStatus.ConnectionFailure)
+			this._stopInventoryTimer()
+		})
+
+		client.on('message', (msg) => {
+			if (this._destroyed) return
+			this._onMessage(msg)
+		})
+
+		client.connect()
+	}
+
+	_teardown() {
+		this._stopInventoryTimer()
+		if (this._ws) {
+			this._ws.close()
+			this._ws = null
+		}
+	}
+
+	_resetCaches() {
+		this.tracksCache = {}
+		this.tracksTotal = {}
+		this.tracksError = {}
+		this.tracksMap = {}
+		this._tracksInflight.clear()
+		this.playlistChoices = []
+		this.playlistsMap = {}
+		this._browseActivePlaylist = null
+		this.state = buildInitialState()
+	}
+
+	async _onConnected() {
+		await this._refreshPlaylists()
+		if (this._destroyed) return
+		this.setActionDefinitions(buildActions(this))
+		updatePresets(this)
+		this._startInventoryTimer()
+	}
+
+	_startInventoryTimer() {
+		this._stopInventoryTimer()
+		this._inventoryTimer = setInterval(() => {
+			if (this._destroyed) return
+			this._refreshPlaylists().catch((err) => {
+				this.log('warn', `Playlist inventory refresh failed: ${err.message}`)
+			})
+		}, INVENTORY_REFRESH_MS)
+	}
+
+	_stopInventoryTimer() {
+		if (this._inventoryTimer) {
+			clearInterval(this._inventoryTimer)
+			this._inventoryTimer = null
+		}
+	}
+
+	// ── Incoming messages ────────────────────────
+
+	_onMessage(msg) {
+		if (!msg || typeof msg !== 'object') return
+
+		if (msg.error) {
+			const code = typeof msg.error === 'object' ? (msg.error.code ?? JSON.stringify(msg.error)) : String(msg.error)
+			this.log('warn', `AIMP error${msg.action ? ` for "${msg.action}"` : ''}: ${code}`)
 		}
 
-		const s = this.state
-
-		if (msg.state !== undefined) s.playerState = msg.state
-		if (msg.volume !== undefined) s.volume = msg.volume
-		if (msg.muted !== undefined) s.muted = !!msg.muted
-		if (msg.shuffle !== undefined) s.shuffle = !!msg.shuffle
-		if (msg.repeat !== undefined) s.repeat = !!msg.repeat
-		if (msg.auto_jump !== undefined) s.autoJump = !!msg.auto_jump
-
-		// position/duration/remaining — только из dedicated события, иначе скачки
-		if (msg.event === 'position' || msg.event === 'connected' || msg.event === 'status') {
-			if (msg.position !== undefined) s.position = msg.position
-			if (msg.duration !== undefined) s.duration = msg.duration
-			if (msg.remaining !== undefined) s.remaining = msg.remaining
+		// Лёгкое событие прогресса: только позиция/длительность.
+		if (msg.event === 'position') {
+			this.state.position = asNumber(msg.position, this.state.position)
+			this.state.duration = asNumber(msg.duration, this.state.duration)
+			updateVariables(this)
+			this.checkFeedbacks(...allFeedbackIds())
+			return
 		}
 
-		// Playing playlist / track — aimp_id + file_path как стабильные ключи
-		const pp = msg.playing_playlist
-		const pt = msg.playing_track
-		if (pp !== undefined) {
-			s.playingPlaylistId = pp != null ? String(pp.aimp_id ?? pp.id) : ''
-			s.playingPlaylistName = pp != null ? (pp.name ?? '') : ''
+		// Все прочие события несут полный статус плеера:
+		// connected / status / player_state_changed / track_changed /
+		// playback_ended / property_changed / focus_changed.
+		if (typeof msg.event === 'string') {
+			this._applyStatus(msg)
 		}
-		if (pt !== undefined) {
-			const stopped = s.playerState === 'stopped'
-			s.playingTrackId = pt != null ? pt.file_path || String(pt.id) : ''
-			s.playingTrackTitle = stopped ? 'STOPPED' : (pt?.title ?? '')
-			s.playingTrackArtist = stopped ? '' : (pt?.artist ?? '')
-		}
+	}
+
+	/** Применить полный статус плеера (формат GetPlayerStatus из плагина). */
+	_applyStatus(status) {
+		this.state.playerState = status.state ?? this.state.playerState
+		this.state.volume = asNumber(status.volume, this.state.volume)
+		this.state.muted = status.muted !== undefined ? status.muted : this.state.muted
+		this.state.position = asNumber(status.position, this.state.position)
+		this.state.duration = asNumber(status.duration, this.state.duration)
+
+		this.state.shuffle = status.shuffle !== undefined ? !!status.shuffle : this.state.shuffle
+		this.state.repeat = status.repeat !== undefined ? !!status.repeat : this.state.repeat
+		this.state.autoJump = status.auto_jump !== undefined ? !!status.auto_jump : this.state.autoJump
+
+		// Playing track
+		const pp = status.playing_playlist
+		const pt = status.playing_track
+		this.state.playingPlaylistId = pp != null ? String(pp.aimp_id ?? pp.id) : ''
+		this.state.playingPlaylistName = pp != null ? (pp.name ?? '') : ''
+		this.state.playingTrackId = pt != null ? pt.file_path || String(pt.id) : ''
+		this.state.playingTrackTitle = this.state.playerState === 'stopped' ? 'STOPPED' : (pt?.title ?? '')
+		this.state.playingTrackArtist = this.state.playerState === 'stopped' ? '' : (pt?.artist ?? '')
 
 		// Next track
-		const nt = msg.next_track
-		if (nt !== undefined) {
-			const stopped = s.playerState === 'stopped'
-			s.nextTrackTitle = stopped ? 'STOPPED' : (nt?.title ?? '')
-			s.nextTrackArtist = stopped ? '' : (nt?.artist ?? '')
-		}
+		const nt = status.next_track
+		this.state.nextTrackTitle = this.state.playerState === 'stopped' ? 'STOPPED' : (nt?.title ?? '')
+		this.state.nextTrackArtist = this.state.playerState === 'stopped' ? '' : (nt?.artist ?? '')
 
-		// Focus playlist / track
-		const fp = msg.focus_playlist
-		const ft = msg.focus_track
-		if (fp !== undefined) {
-			if (fp != null) {
-				const newFocusPlId = String(fp.aimp_id ?? fp.id)
-				if (newFocusPlId !== s.focusPlaylistId) {
-					s.focusPlaylistId = newFocusPlId
-					s.focusPlaylistName = fp.name ?? ''
-					if (newFocusPlId) this._ensureTracksLoaded(newFocusPlId)
-				} else {
-					s.focusPlaylistName = fp.name ?? s.focusPlaylistName
-				}
-			} else {
-				s.focusPlaylistId = ''
-				s.focusPlaylistName = ''
+		// Focus state
+		const fp = status.focus_playlist
+		if (fp != null) {
+			const newFocusPlId = String(fp.aimp_id ?? fp.id)
+			this.state.focusPlaylistId = newFocusPlId
+			this.state.focusPlaylistName = fp.name ?? this.state.focusPlaylistName
+			if (newFocusPlId && !this.tracksCache[newFocusPlId]) {
+				this._ensureTracksLoaded(newFocusPlId)
+					.then(() => {
+						if (this._destroyed) return
+						this.setActionDefinitions(buildActions(this))
+					})
+					.catch((err) => {
+						this.log('warn', `Failed to load tracks for playlist ${newFocusPlId}: ${err.message}`)
+					})
 			}
 		}
-		if (ft !== undefined) {
-			if (ft != null) {
-				const ftId = ft.file_path || String(ft.id)
-				s.focusTrackId = ftId
-				s.focusTrackTitle = ft.title ?? ''
-				s.focusTrackArtist = ft.artist ?? ''
-				s.focusTrackIndex = this._trackIndexById(s.focusPlaylistId, ftId)
-			} else {
-				s.focusTrackId = ''
-				s.focusTrackTitle = ''
-				s.focusTrackArtist = ''
-				s.focusTrackIndex = 0
-			}
-		}
-
-		// Запрашиваем список плейлистов при подключении или изменении их количества
-		if (wasDisconnected) {
-			this._requestPlaylists()
-		} else if (msg.playlist_count !== undefined && msg.playlist_count !== this._lastPlaylistCount) {
-			this._lastPlaylistCount = msg.playlist_count
-			this._requestPlaylists()
+		if (status.focus_track != null) {
+			const ft = status.focus_track
+			const ftId = ft.file_path || String(ft.id)
+			this.state.focusTrackId = ftId
+			this.state.focusTrackTitle = ft.title ?? ''
+			this.state.focusTrackArtist = ft.artist ?? ''
+			this.state.focusTrackIndex = this._trackIndexById(this.state.focusPlaylistId, ftId)
 		}
 
 		updateVariables(this)
-		if (!AimpRemote.POSITION_ONLY_EVENTS.has(msg.event)) {
-			this.checkFeedbacks(...allFeedbackIds())
-		}
+		this.checkFeedbacks(...allFeedbackIds())
 	}
 
-	_onCommandResponse(msg) {
-		if (msg.error) {
-			this.log('warn', `WS error: action=${msg.action} code=${msg.error?.code ?? '?'}`)
-		}
+	// ── Playlist ID helpers ─────────────────────
 
-		// playlists/get — обновляем список плейлистов
-		if (msg.action === 'playlists/get' && Array.isArray(msg.playlists)) {
-			const list = msg.playlists
-			const newAimpIds = list.map((p) => String(p.aimp_id)).join(',')
-
-			if (newAimpIds !== this._lastAimpIds) {
-				const oldSet = new Set(this._lastAimpIds.split(',').filter(Boolean))
-				const newSet = new Set(list.map((p) => String(p.aimp_id)))
-				for (const oldId of oldSet) {
-					if (!newSet.has(oldId)) {
-						delete this.tracksCache[oldId]
-						delete this.tracksMap[oldId]
-					}
-				}
-				this._lastAimpIds = newAimpIds
-				this._updatePlaylistsFromApi(list)
-				registerFeedbacks(this)
-				this.setActionDefinitions(buildActions(this))
-				updatePresets(this)
-			} else {
-				// Только обновляем числовые индексы
-				this._updatePlaylistsFromApi(list)
-			}
-
-			// Загружаем треки для плейлистов без кэша
-			for (const pl of list) {
-				const key = String(pl.aimp_id)
-				if (!this.tracksCache[key]) this._requestTracks(pl.id, key)
-			}
-		}
-
-		// playlists/tracks/get — обновляем кэш треков
-		if (msg.action === 'playlists/tracks/get' && Array.isArray(msg.tracks)) {
-			const numericId = msg.playlist_id ?? msg.tracks[0]?.playlist_id
-			// Ищем aimp_id по числовому id
-			const entry = Object.entries(this.playlistsMap).find(([, v]) => v.index === numericId)
-			const aimpId = entry?.[0]
-			if (aimpId) {
-				const changed = this._updateTracksCache(aimpId, msg.tracks)
-				if (changed) this.setActionDefinitions(buildActions(this))
-			}
-		}
+	/** aimp_id → текущий порядковый index для команд */
+	_playlistIndex(aimpId) {
+		return this.playlistsMap[aimpId]?.index
 	}
 
-	// ── Playlist / Track helpers ──────────────────
-
-	_requestPlaylists() {
-		this._send('playlists/get')
+	/** aimp_id → имя плейлиста */
+	_playlistNameById(aimpId) {
+		return this.playlistsMap[aimpId]?.name ?? String(aimpId ?? '')
 	}
 
-	_requestTracks(numericPlaylistId, aimpId, limit = 500, offset = 0) {
-		this._send('playlists/tracks/get', { playlist_id: numericPlaylistId, limit, offset })
+	/** file_path трека → текущий порядковый index для команд */
+	_trackIndex(aimpPlaylistId, filePath) {
+		const map = this.tracksMap[String(aimpPlaylistId)]
+		if (!map) return undefined
+		return map[filePath]
 	}
 
+	/** Обновляет playlistChoices и playlistsMap из сырого массива playlists/get */
 	_updatePlaylistsFromApi(list) {
 		this.playlistChoices = list.map((pl) => ({
 			id: String(pl.aimp_id),
@@ -361,69 +274,151 @@ export default class AimpRemote extends InstanceBase {
 				aimpId: String(pl.aimp_id),
 			}
 		}
-		this.log('info', `Playlists updated: ${this.playlistChoices.length} playlists`)
 	}
 
-	_updateTracksCache(aimpId, list) {
-		const key = String(aimpId)
-		const newTracks = list.map((t, i) => ({
-			id: t.file_path || String(t.id ?? i),
-			label: `${i + 1}. ${[t.artist, t.title].filter(Boolean).join(' – ') || t.file_path || '?'}`,
-		}))
-		const newMap = {}
-		for (const t of list) {
-			const fp = t.file_path || String(t.id)
-			newMap[fp] = t.id
-		}
-
-		const oldTracks = this.tracksCache[key]
-		let changed = !oldTracks || oldTracks.length !== newTracks.length
-		if (!changed) {
-			for (let i = 0; i < newTracks.length; i++) {
-				if (newTracks[i].id !== oldTracks[i].id || newTracks[i].label !== oldTracks[i].label) {
-					changed = true
-					break
-				}
-			}
-		}
-
-		this.tracksMap[key] = newMap
-		if (changed) {
-			this.tracksCache[key] = newTracks
-			this.log('info', `Tracks updated for playlist ${this._playlistNameById(key)}: ${newTracks.length} tracks`)
-		}
-		return changed
-	}
-
-	_ensureTracksLoaded(aimpId) {
-		const key = String(aimpId)
-		if (this.tracksCache[key]) return
-		const idx = this._playlistIndex(key)
-		if (idx != null) this._requestTracks(idx, key)
-	}
-
-	_trackChoicesFor(aimpId) {
-		const cached = this.tracksCache[String(aimpId)]
-		if (cached && cached.length > 0) return cached
-		return [{ id: '__loading__', label: '(loading\u2026)' }]
-	}
-
-	_playlistIndex(aimpId) {
-		return this.playlistsMap[aimpId]?.index
-	}
-
-	_playlistNameById(aimpId) {
-		return this.playlistsMap[aimpId]?.name ?? String(aimpId ?? '')
-	}
-
-	_trackIndex(aimpPlaylistId, filePath) {
-		return this.tracksMap[String(aimpPlaylistId)]?.[filePath]
-	}
-
+	/** Возвращает 0-based индекс трека в кэше по его API-id */
 	_trackIndexById(aimpPlaylistId, trackId) {
 		const tracks = this.tracksCache[String(aimpPlaylistId)]
 		if (!tracks) return 0
 		const idx = tracks.findIndex((t) => t.id === String(trackId))
 		return idx >= 0 ? idx : 0
+	}
+
+	/** Возвращает choices треков для плейлиста (синхронно, использует кэш) */
+	_trackChoicesFor(aimpId) {
+		const key = String(aimpId)
+		const cached = this.tracksCache[key]
+		if (cached && cached.length > 0) return cached
+		if (cached) return [{ id: '__empty__', label: '(empty playlist)' }]
+		if (this.tracksError[key]) return [{ id: '__error__', label: '(failed to load — reopen to retry)' }]
+		return [{ id: '__loading__', label: '(loading…)' }]
+	}
+
+	// ── Data loading (WS commands) ───────────────
+
+	/** Отправить команду на WS-сервер AIMP (резолвится ответом или null). */
+	async _send(action, params) {
+		if (!this._ws) {
+			this.log('warn', `Cannot send "${action}": not connected to AIMP`)
+			return null
+		}
+		return await this._ws.send(action, params)
+	}
+
+	/** Обновляет список плейлистов и догружает изменившиеся треки. */
+	async _refreshPlaylists() {
+		const res = await this._ws?.send('playlists/get')
+		if (this._destroyed) return
+
+		const list = Array.isArray(res?.playlists) ? res.playlists : null
+		if (!list) {
+			this.log('warn', 'Failed to load playlists from AIMP')
+			return
+		}
+
+		const newAimpIds = list.map((p) => String(p.aimp_id)).join(',')
+		let changed = newAimpIds !== this.state._playlistAimpIds
+		this._updatePlaylistsFromApi(list)
+		this.state._playlistAimpIds = newAimpIds
+
+		if (changed) {
+			const newSet = new Set(list.map((p) => String(p.aimp_id)))
+			for (const oldId of Object.keys(this.tracksCache)) {
+				if (!newSet.has(oldId)) {
+					delete this.tracksCache[oldId]
+					delete this.tracksTotal[oldId]
+					delete this.tracksError[oldId]
+					delete this.tracksMap[oldId]
+				}
+			}
+			registerFeedbacks(this)
+		}
+
+		// Догружаем треки новых плейлистов и тех, где изменилось количество треков.
+		const toLoad = list.filter((p) => {
+			const key = String(p.aimp_id)
+			if (!this.tracksCache[key] && !this._tracksInflight.has(key)) return true
+			const known = this.tracksTotal[key]
+			return known !== undefined && typeof p.track_count === 'number' && known !== p.track_count
+		})
+		if (toLoad.length > 0) {
+			const results = await Promise.all(toLoad.map((p) => this._loadTracks(String(p.aimp_id))))
+			if (results.some(Boolean)) changed = true
+		}
+
+		if (this._destroyed || !changed) return
+		this.setActionDefinitions(buildActions(this))
+		updatePresets(this)
+	}
+
+	/** Загружает треки плейлиста, если их ещё нет в кэше. */
+	async _ensureTracksLoaded(aimpId) {
+		const key = String(aimpId)
+		if (this.tracksCache[key]) return false
+		return await this._loadTracks(key)
+	}
+
+	/** Загрузка с дедупликацией параллельных запросов одного плейлиста. */
+	async _loadTracks(aimpId) {
+		const key = String(aimpId)
+		const inflight = this._tracksInflight.get(key)
+		if (inflight) return await inflight
+
+		const promise = this._fetchTracks(key)
+		this._tracksInflight.set(key, promise)
+		try {
+			return await promise
+		} finally {
+			if (this._tracksInflight.get(key) === promise) this._tracksInflight.delete(key)
+		}
+	}
+
+	async _fetchTracks(key) {
+		const idx = this._playlistIndex(key)
+		if (idx == null) {
+			this.log('warn', `_fetchTracks: unknown playlist aimp_id=${key}`)
+			return false
+		}
+
+		const res = await this._ws?.send('playlists/tracks/get', {
+			playlist_id: idx,
+			limit: TRACKS_LIMIT,
+			offset: 0,
+		})
+		if (this._destroyed) return false
+
+		const list = Array.isArray(res?.tracks) ? res.tracks : null
+		if (!list) {
+			// M2: НЕ кладём заглушку в кэш — иначе реальный список больше не запросится.
+			this.tracksError[key] = true
+			this.log('warn', `Failed to load tracks for playlist "${this._playlistNameById(key)}"`)
+			return false
+		}
+		delete this.tracksError[key]
+
+		const newTracks = list.map((t, i) => ({
+			id: t.file_path || String(t.id ?? i),
+			label: `${i + 1}. ${[t.artist, t.title].filter(Boolean).join(' – ') || t.file_path || '?'}`,
+		}))
+
+		const newMap = {}
+		for (const t of list) {
+			const fp = t.file_path || String(t.id)
+			newMap[fp] = t.id
+		}
+		this.tracksMap[key] = newMap
+		this.tracksTotal[key] = typeof res.total === 'number' ? res.total : list.length
+
+		const oldTracks = this.tracksCache[key]
+		const changed =
+			!oldTracks ||
+			oldTracks.length !== newTracks.length ||
+			newTracks.some((t, i) => t.id !== oldTracks[i].id || t.label !== oldTracks[i].label)
+
+		if (changed) {
+			this.tracksCache[key] = newTracks
+			this.log('info', `Tracks updated for playlist ${this._playlistNameById(key)}: ${newTracks.length}`)
+		}
+		return changed
 	}
 }

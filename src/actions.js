@@ -1,11 +1,11 @@
 // ─────────────────────────────────────────────
 //  Actions
 //
-//  Команды уходят на WS-сервер плагина AIMP HTTP Remote Control
-//  в виде JSON-фреймов `{ action, ...params }`.
+//  Commands are sent to the AIMP HTTP Remote Control plugin's WS server
+//  as JSON frames `{ action, ...params }`.
 // ─────────────────────────────────────────────
 
-/** Служебные id placeholder-ов из `_trackChoicesFor` */
+/** Sentinel ids returned by `_trackChoicesFor` */
 const PLACEHOLDER_EMPTY = '__empty__'
 const PLACEHOLDER_ERROR = '__error__'
 const PLACEHOLDER_LOADING = '__loading__'
@@ -19,7 +19,7 @@ function isPlaceholderTrackId(trackId) {
 	)
 }
 
-/** Разрешает выбранный в dropdown трек в его порядковый index для команды. */
+/** Resolve a track selected in the dropdown to its numeric index for the command. */
 function resolveTrackIndex(instance, playlistId, trackId) {
 	let filePath = trackId
 	if (!filePath || isPlaceholderTrackId(filePath)) {

@@ -3,7 +3,7 @@
 	"name": "aimp-audioplayer",
 	"shortname": "aimp-remote",
 	"description": "Control the AIMP audio player over WebSocket via the AIMP HTTP Remote Control plugin",
-	"version": "2.0.0",
+	"version": "2.0.1",
 	"type": "connection",
 	"license": "MIT",
 	"repository": "git+https://github.com/bitfocus/companion-module-aimp-audioplayer",

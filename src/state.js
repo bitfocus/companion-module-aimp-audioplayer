@@ -10,17 +10,17 @@ export function buildInitialState() {
 		position:            0,
 		duration:            0,
 
-		// Playing — привязка к aimp_id плейлиста, file_path трека
+		// Playing — keyed by playlist aimp_id and track file_path
 		playingPlaylistId:   '', // aimp_id (GUID)
 		playingPlaylistName: '',
-		playingTrackId:      '', // file_path (стабильный идентификатор)
+		playingTrackId:      '', // file_path (stable identifier)
 		playingTrackTitle:   '',
 		playingTrackArtist:  '',
 
-		// Focus — привязка к aimp_id плейлиста, file_path трека
+		// Focus — keyed by playlist aimp_id and track file_path
 		focusPlaylistId:     '', // aimp_id (GUID)
 		focusPlaylistName:   '',
-		focusTrackId:        '', // file_path (стабильный идентификатор)
+		focusTrackId:        '', // file_path (stable identifier)
 		focusTrackIndex:     0,
 		focusTrackTitle:     '',
 		focusTrackArtist:    '',
@@ -34,7 +34,7 @@ export function buildInitialState() {
 		repeat:              false,
 		autoJump:            false,
 
-		// Internal — отслеживание изменений по aimp_id
+		// Internal — change tracking by aimp_id
 		_playlistAimpIds:    '',
 	}
 }

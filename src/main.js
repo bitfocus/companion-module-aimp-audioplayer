@@ -8,17 +8,17 @@ import { buildActions } from './actions.js'
 import { updatePresets } from './presets.js'
 import { AimpWsClient } from './ws-client.js'
 
-/** Сколько треков максимум тянем из плейлиста для dropdown-ов */
+/** Maximum number of tracks fetched from a playlist for the dropdowns */
 const TRACKS_LIMIT = 1000
 /**
- * Как часто обновляем список плейлистов и количество треков в них.
- * WS-протокол не присылает событий об изменении состава плейлистов,
- * поэтому инвентарь приходится обновлять по таймеру (это НЕ polling
- * состояния плеера — оно приходит push-событиями).
+ * How often the playlist list and track counts are refreshed. The WS protocol
+ * sends no events when the playlist inventory changes, so it is refreshed on a
+ * timer instead (this is NOT polling the player state — that arrives as push
+ * events).
  */
 const INVENTORY_REFRESH_MS = 30000
 
-/** Числовое поле из push-события, иначе fallback (сервер может прислать строку). */
+/** Numeric field from a push event, otherwise the fallback (the server may send a string). */
 function asNumber(value, fallback) {
 	return typeof value === 'number' && Number.isFinite(value) ? value : fallback
 }
@@ -28,19 +28,19 @@ export default class AimpRemote extends InstanceBase {
 		super(internal)
 		this.state = buildInitialState()
 
-		// Choices для dropdown-ов: id = aimp_id (GUID), label = имя
+		// Dropdown choices: id = aimp_id (GUID), label = playlist name
 		this.playlistChoices = []
-		// Маппинг aimp_id → { index, name, aimpId } для конвертации при командах
+		// aimp_id → { index, name, aimpId } mapping used to translate commands
 		this.playlistsMap = {}
-		// Кэш треков: ключ = aimp_id плейлиста, значение = [{ id: file_path, label }]
+		// Track cache: key = playlist aimp_id, value = [{ id: file_path, label }]
 		this.tracksCache = {}
-		// Сколько треков реально в плейлисте (из ответа сервера), для детекта изменений
+		// Actual track count per playlist (from the server reply), used to detect changes
 		this.tracksTotal = {}
-		// Ключи плейлистов, треки которых не удалось загрузить (кэш при этом пуст — retry разрешён)
+		// Playlists whose tracks failed to load (the cache stays empty, so a retry is allowed)
 		this.tracksError = {}
-		// Маппинг file_path → порядковый index трека для команд
+		// file_path → track index mapping used to translate commands
 		this.tracksMap = {}
-		// In-flight загрузки треков: ключ = aimp_id → Promise
+		// In-flight track loads: key = aimp_id → Promise
 		this._tracksInflight = new Map()
 		this._browseActivePlaylist = null
 
@@ -100,7 +100,7 @@ export default class AimpRemote extends InstanceBase {
 
 		client.on('close', () => {
 			if (this._destroyed) return
-			// ConnectionFailure (а не Disconnected) — чтобы оператор видел причину
+			// ConnectionFailure (not Disconnected), so the operator sees the real cause
 			this.updateStatus(InstanceStatus.ConnectionFailure)
 			this._stopInventoryTimer()
 		})
@@ -168,7 +168,7 @@ export default class AimpRemote extends InstanceBase {
 			this.log('warn', `AIMP error${msg.action ? ` for "${msg.action}"` : ''}: ${code}`)
 		}
 
-		// Лёгкое событие прогресса: только позиция/длительность.
+		// Lightweight progress event: position/duration only.
 		if (msg.event === 'position') {
 			this.state.position = asNumber(msg.position, this.state.position)
 			this.state.duration = asNumber(msg.duration, this.state.duration)
@@ -177,7 +177,7 @@ export default class AimpRemote extends InstanceBase {
 			return
 		}
 
-		// Все прочие события несут полный статус плеера:
+		// Every other event carries the full player status:
 		// connected / status / player_state_changed / track_changed /
 		// playback_ended / property_changed / focus_changed.
 		if (typeof msg.event === 'string') {
@@ -185,7 +185,7 @@ export default class AimpRemote extends InstanceBase {
 		}
 	}
 
-	/** Применить полный статус плеера (формат GetPlayerStatus из плагина). */
+	/** Apply a full player status payload (the plugin's GetPlayerStatus format). */
 	_applyStatus(status) {
 		this.state.playerState = status.state ?? this.state.playerState
 		this.state.volume = asNumber(status.volume, this.state.volume)
@@ -243,24 +243,24 @@ export default class AimpRemote extends InstanceBase {
 
 	// ── Playlist ID helpers ─────────────────────
 
-	/** aimp_id → текущий порядковый index для команд */
+	/** aimp_id → current numeric index used by commands */
 	_playlistIndex(aimpId) {
 		return this.playlistsMap[aimpId]?.index
 	}
 
-	/** aimp_id → имя плейлиста */
+	/** aimp_id → playlist name */
 	_playlistNameById(aimpId) {
 		return this.playlistsMap[aimpId]?.name ?? String(aimpId ?? '')
 	}
 
-	/** file_path трека → текущий порядковый index для команд */
+	/** track file_path → current numeric index used by commands */
 	_trackIndex(aimpPlaylistId, filePath) {
 		const map = this.tracksMap[String(aimpPlaylistId)]
 		if (!map) return undefined
 		return map[filePath]
 	}
 
-	/** Обновляет playlistChoices и playlistsMap из сырого массива playlists/get */
+	/** Rebuild playlistChoices and playlistsMap from a raw playlists/get array */
 	_updatePlaylistsFromApi(list) {
 		this.playlistChoices = list.map((pl) => ({
 			id: String(pl.aimp_id),
@@ -276,7 +276,7 @@ export default class AimpRemote extends InstanceBase {
 		}
 	}
 
-	/** Возвращает 0-based индекс трека в кэше по его API-id */
+	/** 0-based index of a track in the cache, looked up by its API id */
 	_trackIndexById(aimpPlaylistId, trackId) {
 		const tracks = this.tracksCache[String(aimpPlaylistId)]
 		if (!tracks) return 0
@@ -284,7 +284,7 @@ export default class AimpRemote extends InstanceBase {
 		return idx >= 0 ? idx : 0
 	}
 
-	/** Возвращает choices треков для плейлиста (синхронно, использует кэш) */
+	/** Track choices for a playlist (synchronous, served from the cache) */
 	_trackChoicesFor(aimpId) {
 		const key = String(aimpId)
 		const cached = this.tracksCache[key]
@@ -296,7 +296,7 @@ export default class AimpRemote extends InstanceBase {
 
 	// ── Data loading (WS commands) ───────────────
 
-	/** Отправить команду на WS-сервер AIMP (резолвится ответом или null). */
+	/** Send a command to the AIMP WS server (resolves with the reply, or null). */
 	async _send(action, params) {
 		if (!this._ws) {
 			this.log('warn', `Cannot send "${action}": not connected to AIMP`)
@@ -305,7 +305,7 @@ export default class AimpRemote extends InstanceBase {
 		return await this._ws.send(action, params)
 	}
 
-	/** Обновляет список плейлистов и догружает изменившиеся треки. */
+	/** Refresh the playlist list and reload any tracks that changed. */
 	async _refreshPlaylists() {
 		const res = await this._ws?.send('playlists/get')
 		if (this._destroyed) return
@@ -334,7 +334,7 @@ export default class AimpRemote extends InstanceBase {
 			registerFeedbacks(this)
 		}
 
-		// Догружаем треки новых плейлистов и тех, где изменилось количество треков.
+		// Load tracks for new playlists and for those whose track count changed.
 		const toLoad = list.filter((p) => {
 			const key = String(p.aimp_id)
 			if (!this.tracksCache[key] && !this._tracksInflight.has(key)) return true
@@ -351,14 +351,14 @@ export default class AimpRemote extends InstanceBase {
 		updatePresets(this)
 	}
 
-	/** Загружает треки плейлиста, если их ещё нет в кэше. */
+	/** Load a playlist's tracks unless they are already cached. */
 	async _ensureTracksLoaded(aimpId) {
 		const key = String(aimpId)
 		if (this.tracksCache[key]) return false
 		return await this._loadTracks(key)
 	}
 
-	/** Загрузка с дедупликацией параллельных запросов одного плейлиста. */
+	/** Load with de-duplication of concurrent requests for the same playlist. */
 	async _loadTracks(aimpId) {
 		const key = String(aimpId)
 		const inflight = this._tracksInflight.get(key)
@@ -389,7 +389,7 @@ export default class AimpRemote extends InstanceBase {
 
 		const list = Array.isArray(res?.tracks) ? res.tracks : null
 		if (!list) {
-			// M2: НЕ кладём заглушку в кэш — иначе реальный список больше не запросится.
+			// M2: never store a sentinel in the cache, or the real list would never be requested again.
 			this.tracksError[key] = true
 			this.log('warn', `Failed to load tracks for playlist "${this._playlistNameById(key)}"`)
 			return false

@@ -271,7 +271,7 @@ export function updatePresets(instance) {
 		feedbacks: [],
 	}
 
-	// Первые 4 плейлиста
+	// First 4 playlists
 	for (let i = 0; i < Math.min(4, playlists.length); i++) {
 		const pl = playlists[i]
 		presets[`playlist_${i}`] = {

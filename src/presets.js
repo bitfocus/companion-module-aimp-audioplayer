@@ -206,7 +206,7 @@ export function updatePresets(instance) {
 		type: 'simple',
 		name: 'Focus Track Info',
 		style: {
-			text: 'Focus TR:\n$(aimp-remote:focus_track_artist)\n$(aimp-remote:focus_track_title)',
+			text: 'Focus TR:\n$(aimp:focus_track_artist)\n$(aimp:focus_track_title)',
 			size: '12', color: combineRgb(255, 255, 255), bgcolor: combineRgb(0, 70, 0),
 		},
 		steps: [],
@@ -217,7 +217,7 @@ export function updatePresets(instance) {
 		type: 'simple',
 		name: 'Focus Playlist Info',
 		style: {
-			text: 'Focus PL:\n$(aimp-remote:focus_playlist_name)',
+			text: 'Focus PL:\n$(aimp:focus_playlist_name)',
 			size: '12', color: combineRgb(255, 255, 255), bgcolor: combineRgb(102, 51, 0),
 		},
 		steps: [],

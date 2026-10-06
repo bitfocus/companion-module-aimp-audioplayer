@@ -1,6 +1,6 @@
 {
   "name": "companion-module-aimp-remote",
-  "version": "1.0.2",
+  "version": "1.2.4",
   "type": "module",
   "main": "src/main.js",
   "manufacturer": "AIMP",
@@ -24,7 +24,8 @@
     "yarn": "^4"
   },
   "dependencies": {
-    "@companion-module/base": "~2.0.4"
+    "@companion-module/base": "~2.0.4",
+    "ws": "^8.21.0"
   },
   "devDependencies": {
     "@companion-module/tools": "^3.1.0",

@@ -6,7 +6,7 @@
 
 ## English
 
-This module allows you to control the **AIMP music player** remotely via HTTP from Bitfocus Companion.
+This module allows you to control the **AIMP music player** remotely via WebSocket from Bitfocus Companion.
 
 ### Description
 
@@ -20,19 +20,17 @@ Working with this module allows you to partially replicate QLab-style cueing fun
 
 ### Setup
 
-To use the module, you need to install the **AIMP HTTP Remote Control** plugin in your AIMP player. The plugin works with player version **5.40.2716 and later**.
-
-Download it from the [AIMP add-ons catalog](https://www.aimp.ru/) or directly from the [GitHub repository](https://github.com/slv-tech/AIMP-HTTP-Remote-Control).
+To use the module, you need to install the **AIMP WebSocket** plugin in your AIMP player.
 
 ### Configuration
 
 | Setting | Default | Description |
 |---------|---------|-------------|
 | Host | `127.0.0.1` | IP address of the machine running AIMP |
-| Port | `19122` | HTTP port (must match plugin settings) |
-| Poll interval | `80 ms` | How often Companion reads player state. 80 ms is recommended |
+| Port | `19122` | WebSocket port (must match plugin settings) |
+| Reconnect delay | `3000 ms` | How long to wait before reconnecting after a disconnect |
 
-> The port and network interface can also be changed inside AIMP: **Settings → Plugins → AIMP HTTP Remote Control**
+> The port and network interface can also be changed inside AIMP plugin settings.
 
 ### Actions
 
@@ -42,7 +40,7 @@ Download it from the [AIMP add-ons catalog](https://www.aimp.ru/) or directly fr
 - **Mute Toggle** — toggle mute on/off
 - **Shuffle / Repeat / Auto Jump Toggle** — toggle playback modes
 - **Seek** — jump to a position in seconds or by percentage
-- **Playlist: Play / Select** — start a playlist or bring it into focus
+- **Playlist: Play / Resume / Select** — start a playlist from the beginning, resume, or bring it into focus
 - **Playlist: Next/Prev Track** — navigate tracks within a specific playlist
 - **Track: Play or Focus (browse list)** — pick a track from a dropdown and play or focus it
 - **Focus navigation** — move focus between playlists and tracks in the AIMP UI
@@ -81,7 +79,7 @@ Download it from the [AIMP add-ons catalog](https://www.aimp.ru/) or directly fr
 
 ## Русский
 
-Модуль для удалённого управления плеером **AIMP** через HTTP из Bitfocus Companion.
+Модуль для удалённого управления плеером **AIMP** через WebSocket из Bitfocus Companion.
 
 ### Описание
 
@@ -95,19 +93,17 @@ Download it from the [AIMP add-ons catalog](https://www.aimp.ru/) or directly fr
 
 ### Настройка
 
-Для работы модуля необходимо установить плагин **AIMP HTTP Remote Control** в сам плеер. Плагин работает с версией плеера **5.40.2716 и выше**.
-
-Скачать можно из [каталога дополнений AIMP](https://www.aimp.ru/) или напрямую из [репозитория на GitHub](https://github.com/slv-tech/AIMP-HTTP-Remote-Control).
+Для работы модуля необходимо установить плагин **AIMP WebSocket** в сам плеер.
 
 ### Конфигурация
 
 | Параметр | По умолчанию | Описание |
 |----------|-------------|----------|
 | Host | `127.0.0.1` | IP-адрес устройства, на котором запущен AIMP |
-| Port | `19122` | HTTP-порт (должен совпадать с настройками плагина) |
-| Poll interval | `80 мс` | Как часто Companion опрашивает состояние плеера. Рекомендуется 80 мс |
+| Port | `19122` | WebSocket-порт (должен совпадать с настройками плагина) |
+| Reconnect delay | `3000 мс` | Задержка перед переподключением после разрыва соединения |
 
-> Порт и сетевой интерфейс можно изменить в самом AIMP: **Настройки → Плагины → AIMP HTTP Remote Control**
+> Порт и сетевой интерфейс можно изменить в настройках плагина AIMP.
 
 ### Действия (Actions)
 
@@ -117,7 +113,7 @@ Download it from the [AIMP add-ons catalog](https://www.aimp.ru/) or directly fr
 - **Mute Toggle** — переключение отключения звука
 - **Shuffle / Repeat / Auto Jump Toggle** — переключение режимов воспроизведения
 - **Seek** — перемотка на позицию в секундах или процентах
-- **Playlist: Play / Select** — запуск плейлиста или перевод в фокус
+- **Playlist: Play / Resume / Select** — запуск плейлиста с начала, продолжение или перевод в фокус
 - **Playlist: Next/Prev Track** — навигация по трекам внутри конкретного плейлиста
 - **Track: Play or Focus (browse list)** — выбор трека из списка и его воспроизведение или фокусировка
 - **Focus navigation** — перемещение фокуса между плейлистами и треками в интерфейсе AIMP

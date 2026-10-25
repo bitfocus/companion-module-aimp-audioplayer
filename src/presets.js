@@ -4,6 +4,8 @@
 
 import { combineRgb } from '@companion-module/base'
 
+import { trackOptionId } from './actions.js'
+
 export function updatePresets(instance) {
 	const presets = {}
 	const playlists = instance.playlistChoices || []
@@ -39,11 +41,6 @@ export function updatePresets(instance) {
 				feedbackId: 'is_stopped',
 				options: {},
 				style: { text: '⬛', size: '40', color: combineRgb(255, 0, 0), bgcolor: combineRgb(0, 0, 0) },
-			},
-			{
-				type: 'internal',
-				feedbackId: 'flash',
-				options: { color: combineRgb(255, 0, 0), bgcolor: combineRgb(0, 0, 0) },
 			},
 		],
 	}
@@ -91,11 +88,6 @@ export function updatePresets(instance) {
 				options: {},
 				style: { text: 'MUTE', color: combineRgb(0, 0, 0), bgcolor: combineRgb(255, 0, 0) },
 			},
-			{
-				type: 'internal',
-				feedbackId: 'flash',
-				options: { color: combineRgb(0, 0, 0), bgcolor: combineRgb(255, 0, 0) },
-			},
 		],
 	}
 
@@ -138,11 +130,6 @@ export function updatePresets(instance) {
 				options: {},
 				style: { text: 'AUTO\nNEXT', color: combineRgb(0, 255, 0), bgcolor: combineRgb(0, 0, 0) },
 			},
-			{
-				type: 'internal',
-				feedbackId: 'flash',
-				options: { color: combineRgb(255, 0, 0), bgcolor: combineRgb(0, 0, 0) },
-			},
 		],
 	}
 
@@ -157,10 +144,11 @@ export function updatePresets(instance) {
 		},
 		steps: [],
 		feedbacks: [
+			// Inverted "Volume ≥ 1%" highlights a zero volume
 			{
-				type: 'internal',
-				feedbackId: 'compare',
-				options: { variable: 'aimp-remote:volume_pct', operation: 'eq', value: 0 },
+				feedbackId: 'volume_above',
+				options: { threshold: 1 },
+				isInverted: true,
 				style: { color: combineRgb(255, 0, 0), bgcolor: combineRgb(20, 0, 0) },
 			},
 		],
@@ -293,6 +281,8 @@ export function updatePresets(instance) {
 	const firstPl = playlists[0]
 	const firstPlTracks = firstPl ? instance.tracksCache[String(firstPl.id)] || [] : []
 	const firstTrackId = firstPlTracks.length > 0 ? firstPlTracks[0].id : ''
+	const browseOptions = { playlistId: firstPl?.id ?? '', action: 'play' }
+	if (firstPl) browseOptions[trackOptionId(firstPl.id)] = firstTrackId
 	presets['track_browse'] = {
 		type: 'simple',
 		name: 'Track: Browse & Play',
@@ -302,7 +292,7 @@ export function updatePresets(instance) {
 				down: [
 					{
 						actionId: 'track_action_browse',
-						options: { playlistId: firstPl?.id ?? '', trackId: firstTrackId, action: 'play' },
+						options: browseOptions,
 					},
 				],
 				up: [],

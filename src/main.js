@@ -23,6 +23,8 @@ function asNumber(value, fallback) {
 	return typeof value === 'number' && Number.isFinite(value) ? value : fallback
 }
 
+export const UpgradeScripts = []
+
 export default class AimpRemote extends InstanceBase {
 	constructor(internal) {
 		super(internal)
@@ -32,17 +34,17 @@ export default class AimpRemote extends InstanceBase {
 		this.playlistChoices = []
 		// aimp_id → { index, name, aimpId } mapping used to translate commands
 		this.playlistsMap = {}
-		// Track cache: key = playlist aimp_id, value = [{ id: file_path, label }]
+		// Track cache: key = playlist aimp_id, value = [{ id: track id, label }]
+		// (track id = file_path, plus a "|n" suffix for repeat occurrences of the same file)
 		this.tracksCache = {}
 		// Actual track count per playlist (from the server reply), used to detect changes
 		this.tracksTotal = {}
 		// Playlists whose tracks failed to load (the cache stays empty, so a retry is allowed)
 		this.tracksError = {}
-		// file_path → track index mapping used to translate commands
+		// track id → track index mapping used to translate commands
 		this.tracksMap = {}
 		// In-flight track loads: key = aimp_id → Promise
 		this._tracksInflight = new Map()
-		this._browseActivePlaylist = null
 
 		this._ws = null
 		this._inventoryTimer = null
@@ -129,7 +131,6 @@ export default class AimpRemote extends InstanceBase {
 		this._tracksInflight.clear()
 		this.playlistChoices = []
 		this.playlistsMap = {}
-		this._browseActivePlaylist = null
 		this.state = buildInitialState()
 	}
 
@@ -168,12 +169,12 @@ export default class AimpRemote extends InstanceBase {
 			this.log('warn', `AIMP error${msg.action ? ` for "${msg.action}"` : ''}: ${code}`)
 		}
 
-		// Lightweight progress event: position/duration only.
+		// Lightweight progress event: position/duration only. No feedback depends on
+		// them, so only the variables are refreshed on every progress tick.
 		if (msg.event === 'position') {
 			this.state.position = asNumber(msg.position, this.state.position)
 			this.state.duration = asNumber(msg.duration, this.state.duration)
 			updateVariables(this)
-			this.checkFeedbacks(...allFeedbackIds())
 			return
 		}
 
@@ -219,8 +220,8 @@ export default class AimpRemote extends InstanceBase {
 			this.state.focusPlaylistName = fp.name ?? this.state.focusPlaylistName
 			if (newFocusPlId && !this.tracksCache[newFocusPlId]) {
 				this._ensureTracksLoaded(newFocusPlId)
-					.then(() => {
-						if (this._destroyed) return
+					.then((loaded) => {
+						if (this._destroyed || !loaded) return
 						this.setActionDefinitions(buildActions(this))
 					})
 					.catch((err) => {
@@ -253,11 +254,11 @@ export default class AimpRemote extends InstanceBase {
 		return this.playlistsMap[aimpId]?.name ?? String(aimpId ?? '')
 	}
 
-	/** track file_path → current numeric index used by commands */
-	_trackIndex(aimpPlaylistId, filePath) {
+	/** track id (see tracksCache) → current numeric index used by commands */
+	_trackIndex(aimpPlaylistId, trackId) {
 		const map = this.tracksMap[String(aimpPlaylistId)]
 		if (!map) return undefined
-		return map[filePath]
+		return map[trackId]
 	}
 
 	/** Rebuild playlistChoices and playlistsMap from a raw playlists/get array */
@@ -316,10 +317,12 @@ export default class AimpRemote extends InstanceBase {
 			return
 		}
 
-		const newAimpIds = list.map((p) => String(p.aimp_id)).join(',')
-		let changed = newAimpIds !== this.state._playlistAimpIds
+		// Names are part of the key, so renaming a playlist in AIMP refreshes the
+		// dropdown labels and the playlist preset names.
+		const newKey = JSON.stringify(list.map((p) => [String(p.aimp_id), p.name]))
+		let changed = newKey !== this.state._playlistsKey
 		this._updatePlaylistsFromApi(list)
-		this.state._playlistAimpIds = newAimpIds
+		this.state._playlistsKey = newKey
 
 		if (changed) {
 			const newSet = new Set(list.map((p) => String(p.aimp_id)))
@@ -351,10 +354,15 @@ export default class AimpRemote extends InstanceBase {
 		updatePresets(this)
 	}
 
-	/** Load a playlist's tracks unless they are already cached. */
+	/**
+	 * Load a playlist's tracks unless they are already cached. Playlists missing
+	 * from playlistsMap are skipped: the first status push (and the action
+	 * subscriptions) arrive before the playlists/get reply, and the inventory
+	 * refresh loads every playlist right after it.
+	 */
 	async _ensureTracksLoaded(aimpId) {
 		const key = String(aimpId)
-		if (this.tracksCache[key]) return false
+		if (this.tracksCache[key] || !this.playlistsMap[key]) return false
 		return await this._loadTracks(key)
 	}
 
@@ -396,16 +404,21 @@ export default class AimpRemote extends InstanceBase {
 		}
 		delete this.tracksError[key]
 
-		const newTracks = list.map((t, i) => ({
-			id: t.file_path || String(t.id ?? i),
-			label: `${i + 1}. ${[t.artist, t.title].filter(Boolean).join(' – ') || t.file_path || '?'}`,
-		}))
-
+		// The same file can appear more than once in a playlist, so repeat occurrences
+		// get a "|n" suffix ("|" is not allowed in Windows paths) to keep ids unique.
+		const newTracks = []
 		const newMap = {}
-		for (const t of list) {
-			const fp = t.file_path || String(t.id)
-			newMap[fp] = t.id
-		}
+		const occurrences = {}
+		list.forEach((t, i) => {
+			const fp = t.file_path || String(t.id ?? i)
+			occurrences[fp] = (occurrences[fp] ?? 0) + 1
+			const id = occurrences[fp] === 1 ? fp : `${fp}|${occurrences[fp]}`
+			newTracks.push({
+				id,
+				label: `${i + 1}. ${[t.artist, t.title].filter(Boolean).join(' – ') || t.file_path || '?'}`,
+			})
+			newMap[id] = t.id ?? i
+		})
 		this.tracksMap[key] = newMap
 		this.tracksTotal[key] = typeof res.total === 'number' ? res.total : list.length
 

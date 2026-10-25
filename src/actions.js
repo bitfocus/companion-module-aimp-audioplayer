@@ -19,6 +19,11 @@ function isPlaceholderTrackId(trackId) {
 	)
 }
 
+/** Option id of the track dropdown that track_action_browse shows for one playlist */
+export function trackOptionId(aimpId) {
+	return `trackId_${String(aimpId).replace(/[^A-Za-z0-9]/g, '_')}`
+}
+
 /** Resolve a track selected in the dropdown to its numeric index for the command. */
 function resolveTrackIndex(instance, playlistId, trackId) {
 	let filePath = trackId
@@ -350,49 +355,55 @@ export function buildActions(instance) {
 
 		track_action_browse: {
 			name: '🎵 Track: Play or Focus (browse list)',
-			options: (() => {
-				const activePlId = instance._browseActivePlaylist || defaultPlId
-				const trackChoices = instance._trackChoicesFor(activePlId)
-				return [
-					{
+			options: [
+				{
+					type: 'dropdown',
+					id: 'playlistId',
+					label: 'Playlist',
+					choices: plChoices,
+					default: defaultPlId,
+					// Referenced by the track dropdowns' isVisibleExpression
+					disableAutoExpression: true,
+				},
+				// One track dropdown per playlist, shown only while that playlist is selected,
+				// so the choices never depend on which button subscribed last.
+				...instance.playlistChoices.map((pl) => {
+					const trackChoices = instance._trackChoicesFor(pl.id)
+					return {
 						type: 'dropdown',
-						id: 'playlistId',
-						label: 'Playlist',
-						choices: plChoices,
-						default: defaultPlId,
-					},
-					{
-						type: 'dropdown',
-						id: 'trackId',
+						id: trackOptionId(pl.id),
 						label: 'Track',
 						choices: trackChoices,
 						default: trackChoices[0]?.id ?? '',
 						allowCustom: true,
 						minChoicesForSearch: 5,
-					},
-					{
-						type: 'dropdown',
-						id: 'action',
-						label: 'Action',
-						choices: [
-							{ id: 'play', label: '▶ Play track' },
-							{ id: 'select', label: '☑ Set focus (select)' },
-						],
-						default: 'play',
-					},
-				]
-			})(),
+						isVisibleExpression: `$(options:playlistId) == ${JSON.stringify(pl.id)}`,
+					}
+				}),
+				{
+					type: 'dropdown',
+					id: 'action',
+					label: 'Action',
+					choices: [
+						{ id: 'play', label: '▶ Play track' },
+						{ id: 'select', label: '☑ Set focus (select)' },
+					],
+					default: 'play',
+				},
+			],
 			optionsToMonitorForSubscribe: ['playlistId'],
 			subscribe: async (action) => {
 				const plId = action.options.playlistId
 				if (!plId) return
-				instance._browseActivePlaylist = plId
-				await instance._ensureTracksLoaded(plId)
-				if (instance._destroyed) return
+				// Retries a playlist whose tracks failed to load; the definitions are only
+				// rebuilt when its track list actually changed.
+				const loaded = await instance._ensureTracksLoaded(plId)
+				if (instance._destroyed || !loaded) return
 				instance.setActionDefinitions(buildActions(instance))
 			},
 			callback: async (action) => {
-				const { playlistId, trackId, action: act } = action.options
+				const { playlistId, action: act } = action.options
+				const trackId = action.options[trackOptionId(playlistId)]
 				if (!playlistId) {
 					instance.log('warn', 'track_action_browse: playlistId is empty')
 					return

@@ -2,6 +2,8 @@
 //  Config fields
 // ─────────────────────────────────────────────
 
+import { Regex } from '@companion-module/base'
+
 export function getConfigFields() {
 	return [
 		{
@@ -20,6 +22,7 @@ export function getConfigFields() {
 			id: 'host',
 			label: 'AIMP Host',
 			default: '127.0.0.1',
+			regex: Regex.HOSTNAME,
 			width: 6,
 		},
 		{

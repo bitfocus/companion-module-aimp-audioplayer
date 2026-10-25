@@ -34,7 +34,7 @@ export function buildInitialState() {
 		repeat:              false,
 		autoJump:            false,
 
-		// Internal — change tracking by aimp_id
-		_playlistAimpIds:    '',
+		// Internal — change tracking by aimp_id + name
+		_playlistsKey:       '',
 	}
 }
